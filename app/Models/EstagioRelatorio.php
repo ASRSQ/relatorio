@@ -17,14 +17,23 @@ class EstagioRelatorio extends Model
 
     protected $attributes = ['versao' => 0];
 
-    protected $casts = ['data_relatorio' => 'date', 'concluido_em' => 'datetime', 'versao' => 'integer', 'concedente_snapshot' => 'array'];
+    protected $casts = ['inicio' => 'date', 'termino' => 'date', 'data_relatorio' => 'date', 'concluido_em' => 'datetime', 'versao' => 'integer', 'concedente_snapshot' => 'array'];
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $relatorio) {
+            $aluno = $relatorio->aluno;
+            foreach (['concedente_id', 'inicio', 'termino'] as $campo) {
+                if (! array_key_exists($campo, $relatorio->getAttributes())) $relatorio->$campo = $aluno?->$campo;
+            }
+        });
+    }
     public function aplicarConcedente(EstagioAluno $aluno, bool $finalizando = false): void
     {
         if ($this->concluido_em && ! $finalizando) {
             $dados = $this->concedente_snapshot;
         } else {
-            $empresa = $aluno->empresa;
+            $empresa = $this->empresa;
             $dados = $empresa ? $empresa->only(['nome', 'endereco', 'numero', 'bairro', 'cidade', 'estado', 'telefone', 'email']) : null;
             if ($finalizando) $this->concedente_snapshot = $dados;
         }
@@ -33,6 +42,8 @@ class EstagioRelatorio extends Model
         foreach (['endereco', 'numero', 'bairro', 'telefone', 'email'] as $campo) $this->{'empresa_'.$campo} = $dados[$campo] ?? null;
         $this->empresa_cidade = trim(($dados['cidade'] ?? '').(! empty($dados['estado']) ? ' - '.$dados['estado'] : '')) ?: null;
     }
+
+    public function empresa(): BelongsTo { return $this->belongsTo(Concedente::class, 'concedente_id'); }
 
     public function identificacao(): array
     {

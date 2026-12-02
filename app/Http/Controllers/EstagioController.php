@@ -26,6 +26,17 @@ class EstagioController extends Controller
         return $aluno;
     }
 
+    private function relatorio(Request $request, EstagioAluno $aluno): \App\Models\EstagioRelatorio
+    {
+        if ($request->filled('relatorio')) return $aluno->relatorios()->findOrFail($request->input('relatorio'));
+        return $aluno->relatorios()->first() ?? $aluno->relatorios()->create(['local'=>'Santa Quitéria', 'concedente_id'=>$aluno->concedente_id, 'inicio'=>$aluno->inicio, 'termino'=>$aluno->termino]);
+    }
+    public function novo(Request $request)
+    {
+        $aluno = $this->aluno($request);
+        $relatorio = $aluno->relatorios()->create(['local'=>'Santa Quitéria', 'concedente_id'=>null, 'inicio'=>null, 'termino'=>null]);
+        return redirect()->route('estagio.editar', ['relatorio'=>$relatorio->id]);
+    }
     public function loginForm(Request $request)
     {
         if ($request->session()->has('estagio_aluno_id')) {
@@ -68,23 +79,26 @@ class EstagioController extends Controller
     public function edit(Request $request)
     {
         $aluno = $this->aluno($request);
-        $relatorio = $aluno->relatorio()->firstOrCreate([], ['local' => 'Santa Quitéria']);
+        $relatorio = $this->relatorio($request, $aluno);
         $relatorio->aplicarConcedente($aluno);
 
-        return view('estagio-editar', compact('aluno', 'relatorio'));
+        $aluno->inicio = $relatorio->inicio; $aluno->termino = $relatorio->termino;
+        $relatorios = $aluno->relatorios()->with('empresa')->get();
+        return view('estagio-editar', compact('aluno', 'relatorio', 'relatorios'));
     }
 
     public function save(SalvarRelatorioRequest $request)
     {
         $aluno = $this->aluno($request);
         $dados = $request->validated();
-        $relatorio = DB::transaction(function () use ($aluno, $dados) {
-            $relatorio = $aluno->relatorio()->lockForUpdate()->firstOrFail();
+        $selecionado = $this->relatorio($request, $aluno);
+        $relatorio = DB::transaction(function () use ($aluno, $dados, $selecionado) {
+            $relatorio = $aluno->relatorios()->lockForUpdate()->findOrFail($selecionado->id);
             abort_if($relatorio->versao !== (int) $dados['versao'], 409, 'O relatório foi alterado em outra aba. Copie seu texto e recarregue a página.');
             $aluno->refresh();
             $periodo = [
-                'inicio' => array_key_exists('inicio', $dados) ? $dados['inicio'] : $aluno->inicio?->format('Y-m-d'),
-                'termino' => array_key_exists('termino', $dados) ? $dados['termino'] : $aluno->termino?->format('Y-m-d'),
+                'inicio' => array_key_exists('inicio', $dados) ? $dados['inicio'] : $relatorio->inicio?->format('Y-m-d'),
+                'termino' => array_key_exists('termino', $dados) ? $dados['termino'] : $relatorio->termino?->format('Y-m-d'),
             ];
             Validator::make($periodo, [
                 'termino' => array_filter(['nullable', 'date_format:Y-m-d', $periodo['inicio'] ? 'after_or_equal:inicio' : null]),
@@ -93,7 +107,8 @@ class EstagioController extends Controller
             unset($dados['versao'], $dados['concluir'], $dados['inicio'], $dados['termino']);
             $relatorio->fill($dados);
             $aluno->fill($periodo);
-            $aluno->save();
+            $relatorio->fill($periodo);
+            if ($aluno->relatorios()->orderBy('id')->value('id') === $relatorio->id) $aluno->save();
             if ($concluir) {
                 $relatorio->aplicarConcedente($aluno, true);
                 $relatorio->validarConclusao($aluno);
@@ -109,17 +124,18 @@ class EstagioController extends Controller
             return response()->json(['versao' => $relatorio->versao, 'salvo_em' => $relatorio->updated_at->toIso8601String(), 'concluido' => (bool) $relatorio->concluido_em]);
         }
 
-        return redirect()->route('estagio.editar')->with('ok', 'Relatório salvo com sucesso.');
+        return redirect()->route('estagio.editar', ['relatorio'=>$relatorio->id])->with('ok', 'Relatório salvo com sucesso.');
     }
 
     public function pdf(Request $request)
     {
         $aluno = $this->aluno($request);
-        $relatorio = $aluno->relatorio;
+        $relatorio = $this->relatorio($request, $aluno);
         if (! $relatorio || ! trim($relatorio->introducao ?? '') || ! trim($relatorio->atividades ?? '') || ! trim($relatorio->conclusao ?? '')) {
             return redirect()->route('estagio.editar')->withErrors(['pdf' => 'Preencha e salve as três seções antes de gerar o PDF.']);
         }
         $relatorio->aplicarConcedente($aluno);
+        $aluno->inicio = $relatorio->inicio; $aluno->termino = $relatorio->termino;
         $relatorio->validarConclusao($aluno);
 
         [$pdf] = app(RelatorioPdf::class)->gerar($aluno, $relatorio);
@@ -130,8 +146,9 @@ class EstagioController extends Controller
     public function preview(Request $request)
     {
         $aluno = $this->aluno($request);
-        $relatorio = $aluno->relatorio()->firstOrCreate([], ['local' => 'Santa Quitéria']);
+        $relatorio = $this->relatorio($request, $aluno);
         $relatorio->aplicarConcedente($aluno);
+        $aluno->inicio = $relatorio->inicio; $aluno->termino = $relatorio->termino;
         [$pdf, $erros] = app(RelatorioPdf::class)->gerar($aluno, $relatorio, false);
 
         return response()->view('estagio-preview', ['pdfBase64' => base64_encode($pdf->output()), 'erros' => $erros]);

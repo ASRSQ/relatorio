@@ -96,18 +96,20 @@ class AdminController extends Controller
         return back()->with('importacao', $resultado);
     }
 
-    public function show(EstagioAluno $aluno)
+    public function show(Request $request, EstagioAluno $aluno)
     {
         abort_unless(Auth::user()->podeVerAluno($aluno), 403);
-        $relatorio = $aluno->relatorio;
+        $relatorio = $request->filled('relatorio') ? $aluno->relatorios()->findOrFail($request->input('relatorio')) : $aluno->relatorios()->first();
 
-        return view('admin.show', compact('aluno', 'relatorio'));
+        $relatorios = $aluno->relatorios()->with('empresa')->get();
+        if ($relatorio) { $relatorio->aplicarConcedente($aluno); $aluno->inicio = $relatorio->inicio; $aluno->termino = $relatorio->termino; }
+        return view('admin.show', compact('aluno', 'relatorio', 'relatorios'));
     }
 
-    public function pdf(EstagioAluno $aluno)
+    public function pdf(Request $request, EstagioAluno $aluno)
     {
         abort_unless(Auth::user()->podeVerAluno($aluno), 403);
-        $relatorio = $aluno->relatorio;
+        $relatorio = $request->filled('relatorio') ? $aluno->relatorios()->findOrFail($request->input('relatorio')) : $aluno->relatorios()->first();
         abort_unless($relatorio, 404);
 
         $relatorio->aplicarConcedente($aluno);

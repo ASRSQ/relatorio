@@ -128,7 +128,7 @@ class GestaoController extends Controller
     {
         DB::transaction(function () use ($empresa) {
             $empresa = Concedente::whereKey($empresa->id)->whereNull('aluno_proprietario_id')->lockForUpdate()->firstOrFail();
-            if ($empresa->alunos()->exists() || SolicitacaoConcedente::where('concedente_id', $empresa->id)->exists()) {
+            if ($empresa->alunos()->exists() || \App\Models\EstagioRelatorio::where('concedente_id', $empresa->id)->exists() || SolicitacaoConcedente::where('concedente_id', $empresa->id)->exists()) {
                 throw ValidationException::withMessages(['concedente' => 'Esta concedente está vinculada a alunos ou solicitações e não pode ser excluída. Você pode desativá-la na edição.']);
             }
             $empresa->delete();
@@ -144,6 +144,7 @@ class GestaoController extends Controller
             $empresa = Concedente::whereKey($dados['concedente_id'])->whereNull('aluno_proprietario_id')->where('ativa', true)->lockForUpdate()->first();
             if (! $empresa) throw ValidationException::withMessages(['concedente_id' => 'A concedente não está mais disponível. Atualize a página e escolha novamente.']);
             $aluno->update(['concedente_id' => $empresa->id]);
+            $aluno->relatorios()->orderBy('id')->first()?->update(['concedente_id' => $empresa->id]);
         });
         return back()->with('ok', 'Concedente vinculada ao aluno.');
     }
@@ -181,13 +182,16 @@ class GestaoController extends Controller
     public function minhaEmpresa(Request $request)
     {
         $aluno = $this->alunoProprio($request);
+        $relatorio = $request->filled('relatorio') ? $aluno->relatorios()->findOrFail($request->input('relatorio')) : $aluno->relatorios()->firstOrCreate([], ['concedente_id'=>$aluno->concedente_id, 'inicio'=>$aluno->inicio, 'termino'=>$aluno->termino]);
+        $aluno->setRelation('empresa', $relatorio->empresa);
         $busca = $request->validate(['busca'=>'nullable|string|max:255'])['busca'] ?? '';
         $empresas = Concedente::whereNull('aluno_proprietario_id')->where('ativa', true)->when($busca, fn ($q) => $q->where(fn ($q) => $q->where('nome', 'like', "%{$busca}%")->orWhere('documento', 'like', "%{$busca}%")))->orderBy('nome')->limit(100)->get();
-        return view('estagio-minha-concedente', ['aluno'=>$aluno, 'empresas'=>$empresas]);
+        return view('estagio-minha-concedente', ['aluno'=>$aluno, 'empresas'=>$empresas, 'relatorio'=>$relatorio]);
     }
     public function solicitar(Request $request)
     {
         $aluno = $this->alunoProprio($request);
+        $relatorio = $request->filled('relatorio') ? $aluno->relatorios()->findOrFail($request->input('relatorio')) : $aluno->relatorios()->firstOrCreate([], ['concedente_id'=>$aluno->concedente_id, 'inicio'=>$aluno->inicio, 'termino'=>$aluno->termino]);
         if ($request->filled('concedente_id')) {
             $dados = $request->validate(['concedente_id'=>['required', Rule::exists('concedentes', 'id')->where('ativa', true)->whereNull('aluno_proprietario_id')]]);
             $origem = Concedente::whereKey($dados['concedente_id'])->whereNull('aluno_proprietario_id')->where('ativa', true)->firstOrFail();
@@ -195,9 +199,12 @@ class GestaoController extends Controller
         } else {
             $dados = $this->dadosEmpresa($request, null, true);
         }
-        DB::transaction(function () use ($aluno, $dados) {
+        DB::transaction(function () use ($aluno, $dados, $relatorio) {
             $aluno = EstagioAluno::whereKey($aluno->id)->lockForUpdate()->firstOrFail();
-            $empresa = Concedente::updateOrCreate(['aluno_proprietario_id'=>$aluno->id], $dados + ['ativa'=>true]);
+            $empresa = $relatorio->empresa;
+            if (! $empresa || $empresa->aluno_proprietario_id !== $aluno->id) $empresa = new Concedente(['aluno_proprietario_id'=>$aluno->id]);
+            $empresa->fill($dados + ['ativa'=>true])->save();
+            $relatorio->update(['concedente_id'=>$empresa->id]);
             $aluno->update(['concedente_id'=>$empresa->id]);
             $aluno->solicitacoes()->where('situacao', 'pendente')->update(['situacao'=>'correcao', 'justificativa'=>'Substituída pelo cadastro pessoal do aluno.', 'decidido_em'=>now()]);
         });

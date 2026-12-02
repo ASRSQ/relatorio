@@ -20,6 +20,25 @@ class EstagioTest extends TestCase
         return EstagioAluno::create(['nome' => 'Aluno de teste', 'cpf_hash' => hash_hmac('sha256', $cpf, config('app.key')), 'nascimento' => '2007-02-10', 'escola' => 'Escola de teste', 'curso' => 'Informática', 'turma' => '3 A', 'ano_letivo' => '2026', 'concedente' => 'Concedente de teste', 'orientador' => 'Orientador de teste']);
     }
 
+    public function test_aluno_mantem_relatorios_independentes_e_nao_acessa_outro_aluno(): void
+    {
+        $aluno = $this->aluno();
+        $outro = $this->aluno('11144477735');
+        $this->withSession(['estagio_aluno_id' => $aluno->id])->get('/relatorio')->assertOk();
+        $primeiro = $aluno->relatorios()->first();
+        $this->post('/relatorios/novo')->assertRedirect();
+        $segundo = $aluno->relatorios()->latest('id')->first();
+        $this->assertNotEquals($primeiro->id, $segundo->id);
+        $this->postJson('/relatorio?relatorio='.$primeiro->id, ['versao'=>0, 'introducao'=>'Primeiro', 'inicio'=>'2026-01-01'])->assertOk();
+        $this->postJson('/relatorio?relatorio='.$segundo->id, ['versao'=>0, 'introducao'=>'Segundo', 'inicio'=>'2026-07-01'])->assertOk();
+        $this->assertSame('Primeiro', $primeiro->fresh()->introducao);
+        $this->assertSame('2026-01-01', $primeiro->fresh()->inicio->format('Y-m-d'));
+        $this->assertSame('Segundo', $segundo->fresh()->introducao);
+        $this->assertSame('2026-07-01', $segundo->fresh()->inicio->format('Y-m-d'));
+        $privado = $outro->relatorios()->create();
+        $this->get('/relatorio?relatorio='.$privado->id)->assertNotFound();
+        $this->postJson('/relatorio?relatorio='.$privado->id, ['versao'=>0])->assertNotFound();
+    }
     private function complemento(): array
     {
         return ['serie' => '3º ano', 'empresa_endereco' => 'Rua de teste', 'empresa_numero' => 'S/N',
