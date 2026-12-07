@@ -43,6 +43,8 @@ class EstagioRelatorio extends Model
         $this->empresa_cidade = trim(($dados['cidade'] ?? '').(! empty($dados['estado']) ? ' - '.$dados['estado'] : '')) ?: null;
     }
 
+    public function correcoes(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(CorrecaoRelatorio::class, 'relatorio_id')->latest(); }
+
     public function empresa(): BelongsTo { return $this->belongsTo(Concedente::class, 'concedente_id'); }
 
     public function identificacao(): array

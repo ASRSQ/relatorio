@@ -10,6 +10,30 @@ class GestaoEstagioTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_correction_upload_and_download_are_restricted_to_the_student_and_authorized_teacher(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $turma = Turma::create(['nome'=>'A', 'curso'=>'Informática', 'ano_letivo'=>'2026']);
+        $aluno = $this->aluno($turma, str_repeat('a', 64));
+        $outro = $this->aluno($turma, str_repeat('b', 64));
+        $relatorio = $aluno->relatorios()->create([]);
+        $professor = User::factory()->create(['is_professor'=>true]);
+        $professor->turmas()->attach($turma);
+        $url = '/admin/alunos/'.$aluno->id.'/relatorios/'.$relatorio->id.'/correcoes';
+        $this->actingAs($professor)->post($url, ['arquivo'=>\Illuminate\Http\UploadedFile::fake()->create('corrigido.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors();
+        $correcao = $relatorio->correcoes()->firstOrFail();
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($correcao->caminho);
+        $this->get('/admin/alunos/'.$aluno->id.'/correcoes/'.$correcao->id)->assertOk();
+        $this->post($url, ['arquivo'=>\Illuminate\Http\UploadedFile::fake()->create('teste.txt', 10, 'text/plain')])->assertSessionHasErrors('arquivo');
+        auth()->logout();
+        $this->withSession(['estagio_aluno_id'=>$aluno->id])->get('/relatorio?relatorio='.$relatorio->id)->assertSee('corrigido.pdf');
+        $this->get('/correcoes/'.$correcao->id)->assertOk();
+        $this->withSession(['estagio_aluno_id'=>$outro->id])->get('/correcoes/'.$correcao->id)->assertNotFound();
+        $semTurma = User::factory()->create(['is_professor'=>true]);
+        $this->actingAs($semTurma)->post($url, [])->assertForbidden();
+        $this->get('/admin/alunos/'.$aluno->id.'/correcoes/'.$correcao->id)->assertForbidden();
+    }
+
     public function test_company_deletion_preserves_linked_students_and_requests(): void
     {
         $turma = Turma::create(['nome' => 'A', 'curso' => 'Informática', 'ano_letivo' => '2026']);

@@ -106,6 +106,25 @@ class AdminController extends Controller
         return view('admin.show', compact('aluno', 'relatorio', 'relatorios'));
     }
 
+    public function enviarCorrecao(Request $request, EstagioAluno $aluno, \App\Models\EstagioRelatorio $relatorio)
+    {
+        abort_unless(Auth::user()->podeVerAluno($aluno), 403);
+        abort_unless($relatorio->aluno_id === $aluno->id, 404);
+        $dados = $request->validate(['arquivo' => 'required|file|mimes:pdf,doc,docx,odt|max:10240']);
+        $arquivo = $dados['arquivo'];
+        $caminho = $arquivo->store('correcoes', 'local');
+        if (! $caminho) throw ValidationException::withMessages(['arquivo' => 'Não foi possível salvar o arquivo. Tente novamente.']);
+        $relatorio->correcoes()->create(['caminho' => $caminho, 'nome_original' => $arquivo->getClientOriginalName()]);
+        return redirect()->route('admin.show', ['aluno' => $aluno, 'relatorio' => $relatorio->id])->with('ok', 'Arquivo de correção enviado ao aluno.');
+    }
+
+    public function baixarCorrecao(EstagioAluno $aluno, \App\Models\CorrecaoRelatorio $correcao)
+    {
+        abort_unless(Auth::user()->podeVerAluno($aluno), 403);
+        abort_unless($correcao->relatorio->aluno_id === $aluno->id, 404);
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($correcao->caminho, $correcao->nome_original);
+    }
+
     public function pdf(Request $request, EstagioAluno $aluno)
     {
         abort_unless(Auth::user()->podeVerAluno($aluno), 403);

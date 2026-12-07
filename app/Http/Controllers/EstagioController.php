@@ -127,6 +127,13 @@ class EstagioController extends Controller
         return redirect()->route('estagio.editar', ['relatorio'=>$relatorio->id])->with('ok', 'Relatório salvo com sucesso.');
     }
 
+    public function baixarCorrecao(Request $request, \App\Models\CorrecaoRelatorio $correcao)
+    {
+        $aluno = $this->aluno($request);
+        abort_unless($correcao->relatorio->aluno_id === $aluno->id, 404);
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($correcao->caminho, $correcao->nome_original);
+    }
+
     public function pdf(Request $request)
     {
         $aluno = $this->aluno($request);

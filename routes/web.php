@@ -12,6 +12,7 @@ Route::middleware(PrivateResponse::class)->group(function () {
     Route::post('/entrar', [EstagioController::class, 'login'])->middleware('throttle:5,1')->name('estagio.entrar');
     Route::post('/sair', [EstagioController::class, 'logout'])->name('estagio.sair');
     Route::get('/relatorio', [EstagioController::class, 'edit'])->name('estagio.editar');
+    Route::get('/correcoes/{correcao}', [EstagioController::class, 'baixarCorrecao'])->name('estagio.correcao');
     Route::post('/relatorios/novo', [EstagioController::class, 'novo'])->name('estagio.novo');
     Route::post('/relatorio', [EstagioController::class, 'save'])->middleware('throttle:60,1')->name('estagio.salvar');
     Route::get('/relatorio/pdf', [EstagioController::class, 'pdf'])->middleware('throttle:10,1')->name('estagio.pdf');
@@ -26,6 +27,8 @@ Route::middleware(PrivateResponse::class)->group(function () {
             Route::post('/sair', [AdminController::class, 'logout'])->name('sair');
             Route::post('/importar', [AdminController::class, 'importar'])->middleware('throttle:5,1')->name('importar');
             Route::get('/alunos/{aluno}', [AdminController::class, 'show'])->name('show');
+            Route::post('/alunos/{aluno}/relatorios/{relatorio}/correcoes', [AdminController::class, 'enviarCorrecao'])->name('correcoes.enviar');
+            Route::get('/alunos/{aluno}/correcoes/{correcao}', [AdminController::class, 'baixarCorrecao'])->name('correcoes.baixar');
             Route::get('/alunos/{aluno}/pdf', [AdminController::class, 'pdf'])->middleware('throttle:20,1')->name('pdf');
             Route::post('/alunos/{aluno}/concedente', [GestaoController::class, 'vincular'])->name('aluno.concedente');
             Route::get('/cadastro-aluno/{aluno?}', [GestaoController::class, 'alunoForm'])->name('aluno.editar');
