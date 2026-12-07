@@ -13,6 +13,7 @@ Route::middleware(PrivateResponse::class)->group(function () {
     Route::post('/sair', [EstagioController::class, 'logout'])->name('estagio.sair');
     Route::get('/relatorio', [EstagioController::class, 'edit'])->name('estagio.editar');
     Route::get('/correcoes/{correcao}', [EstagioController::class, 'baixarCorrecao'])->name('estagio.correcao');
+    Route::get('/correcoes/{correcao}/visualizar', [EstagioController::class, 'visualizarCorrecao'])->name('estagio.correcao.visualizar');
     Route::post('/relatorios/novo', [EstagioController::class, 'novo'])->name('estagio.novo');
     Route::post('/relatorio', [EstagioController::class, 'save'])->middleware('throttle:60,1')->name('estagio.salvar');
     Route::get('/relatorio/pdf', [EstagioController::class, 'pdf'])->middleware('throttle:10,1')->name('estagio.pdf');

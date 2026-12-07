@@ -20,7 +20,7 @@ class GestaoEstagioTest extends TestCase
         $professor = User::factory()->create(['is_professor'=>true]);
         $professor->turmas()->attach($turma);
         $url = '/admin/alunos/'.$aluno->id.'/relatorios/'.$relatorio->id.'/correcoes';
-        $this->actingAs($professor)->post($url, ['arquivo'=>\Illuminate\Http\UploadedFile::fake()->create('corrigido.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors();
+        $this->actingAs($professor)->post($url, ['arquivo'=>\Illuminate\Http\UploadedFile::fake()->createWithContent('corrigido.pdf', "%PDF-1.4\n%%EOF")])->assertSessionHasNoErrors();
         $correcao = $relatorio->correcoes()->firstOrFail();
         \Illuminate\Support\Facades\Storage::disk('local')->assertExists($correcao->caminho);
         $this->get('/admin/alunos/'.$aluno->id.'/correcoes/'.$correcao->id)->assertOk();
@@ -28,7 +28,9 @@ class GestaoEstagioTest extends TestCase
         auth()->logout();
         $this->withSession(['estagio_aluno_id'=>$aluno->id])->get('/relatorio?relatorio='.$relatorio->id)->assertSee('corrigido.pdf');
         $this->get('/correcoes/'.$correcao->id)->assertOk();
+        $this->get('/correcoes/'.$correcao->id.'/visualizar')->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->withSession(['estagio_aluno_id'=>$outro->id])->get('/correcoes/'.$correcao->id)->assertNotFound();
+        $this->get('/correcoes/'.$correcao->id.'/visualizar')->assertNotFound();
         $semTurma = User::factory()->create(['is_professor'=>true]);
         $this->actingAs($semTurma)->post($url, [])->assertForbidden();
         $this->get('/admin/alunos/'.$aluno->id.'/correcoes/'.$correcao->id)->assertForbidden();

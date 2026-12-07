@@ -134,6 +134,15 @@ class EstagioController extends Controller
         return \Illuminate\Support\Facades\Storage::disk('local')->download($correcao->caminho, $correcao->nome_original);
     }
 
+    public function visualizarCorrecao(Request $request, \App\Models\CorrecaoRelatorio $correcao)
+    {
+        $aluno = $this->aluno($request);
+        abort_unless($correcao->relatorio->aluno_id === $aluno->id, 404);
+        $disco = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disco->exists($correcao->caminho) && $disco->mimeType($correcao->caminho) === 'application/pdf', 404);
+        return $disco->response($correcao->caminho, $correcao->nome_original, ['Content-Type' => 'application/pdf', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function pdf(Request $request)
     {
         $aluno = $this->aluno($request);
