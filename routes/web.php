@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\CalendarioController;
 use App\Http\Controllers\EstagioController;
 use App\Http\Controllers\GestaoController;
 use App\Http\Middleware\PrivateResponse;
@@ -8,6 +9,10 @@ use App\Http\Middleware\Professor;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(PrivateResponse::class)->group(function () {
+    Route::get('/calendario', [CalendarioController::class, 'form'])->name('calendario.login');
+    Route::post('/calendario/entrar', [CalendarioController::class, 'entrar'])->middleware('throttle:5,1')->name('calendario.entrar');
+    Route::get('/calendario/consulta', [CalendarioController::class, 'mostrar'])->name('calendario.mostrar');
+    Route::post('/calendario/sair', [CalendarioController::class, 'sair'])->name('calendario.sair');
     Route::get('/', [EstagioController::class, 'loginForm'])->name('estagio.login');
     Route::post('/entrar', [EstagioController::class, 'login'])->middleware('throttle:5,1')->name('estagio.entrar');
     Route::post('/sair', [EstagioController::class, 'logout'])->name('estagio.sair');
@@ -48,3 +53,5 @@ Route::middleware(PrivateResponse::class)->group(function () {
         });
     });
 });
+
+

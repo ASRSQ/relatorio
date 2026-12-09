@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'calendario_banco' => env('CALENDARIO_ESTAGIO_SQLITE'),
     // Dados institucionais presentes no modelo KAUAN.odt fornecido pela escola.
     // O aluno pode conferir e corrigir esses dados para o próprio relatório.
     'escola' => [
@@ -13,3 +14,4 @@ return [
         'email' => 'eeepmlxf@seduc.ce.gov.br',
     ],
 ];
+

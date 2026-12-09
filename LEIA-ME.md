@@ -107,3 +107,8 @@ php artisan view:clear
 ```
 
 Arquivos adicionados nesta atualização: `app/Http/Requests/SalvarRelatorioRequest.php`, `config/estagio.php`, `database/migrations/2026_11_17_000002_add_identification_to_reports.php`, `resources/views/estagio-identificacao.blade.php`, `resources/images/pdf/governo-ceara-capa.png` e `escola-capa.png`. Atualizados o controller/model do relatório, formulário do aluno, visualização administrativa, template PDF, traduções e testes PHP/JavaScript. A migração mantém os cadastros e os textos existentes.
+### Consulta do calendário de estágio
+
+Acesse `/calendario` para consultar o andamento com CPF e data de nascimento cadastrados no sistema de relatórios. Configure `CALENDARIO_ESTAGIO_SQLITE` no `.env` com o caminho absoluto do banco `estagios.sqlite3` do controle de estágios e execute `php artisan config:clear` após alterar a configuração. O servidor precisa ter a extensão PDO SQLite e permissão de leitura do arquivo e de seus arquivos auxiliares SQLite. Em hospedagem remota, o banco precisa estar disponível no servidor e ser atualizado pelo responsável; um caminho do computador local não fica acessível automaticamente.
+
+A consulta abre o banco em modo somente leitura e usa o nome completo para localizar um registro único nos dois sistemas. Cadastros ausentes ou nomes repetidos exigem conferência pela escola. A previsão segue os lançamentos, dias autorizados e configurações do controle de estágios; não altera os relatórios.
