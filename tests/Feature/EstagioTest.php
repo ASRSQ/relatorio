@@ -39,6 +39,29 @@ class EstagioTest extends TestCase
         $this->get('/relatorio?relatorio='.$privado->id)->assertNotFound();
         $this->postJson('/relatorio?relatorio='.$privado->id, ['versao'=>0])->assertNotFound();
     }
+    public function test_dois_relatorios_com_concedentes_distintas_preservam_dados_e_pdf(): void
+    {
+        $aluno = $this->aluno();
+        $aluno->id = 45;
+        $aluno->save();
+        $a = \App\Models\Concedente::create(['nome'=>'Empresa Alfa', 'endereco'=>'Rua Alfa', 'telefone'=>'111', 'email'=>'alfa@example.org']);
+        $b = \App\Models\Concedente::create(['nome'=>'Empresa Beta', 'endereco'=>'Rua Beta', 'telefone'=>'222', 'email'=>'beta@example.org']);
+        $primeiro = $aluno->relatorios()->create(['concedente_id'=>$a->id, 'inicio'=>'2026-01-01', 'termino'=>'2026-02-01']);
+        $segundo = $aluno->relatorios()->create(['concedente_id'=>$b->id, 'inicio'=>'2026-07-01', 'termino'=>'2026-08-01']);
+        $this->withSession(['estagio_aluno_id'=>$aluno->id]);
+        foreach ([[$primeiro, 'Alfa', '2026-01-01'], [$segundo, 'Beta', '2026-07-01']] as [$relatorio, $nome, $inicio]) {
+            $this->get('/relatorio?relatorio='.$relatorio->id)->assertOk()->assertSee('Empresa '.$nome)->assertSee('Rua '.$nome)->assertSee('value="'.$inicio.'"', false);
+            $this->postJson('/relatorio?relatorio='.$relatorio->id, [...$this->complemento(), 'versao'=>0, 'empresa_endereco'=>'Endereco '.$nome, 'empresa_telefone'=>$nome, 'empresa_email'=>strtolower($nome).'@example.org', 'inicio'=>$inicio, 'termino'=>$inicio, 'introducao'=>str_repeat('a',800), 'atividades'=>str_repeat('b',1200), 'conclusao'=>str_repeat('c',600), 'concluir'=>1])->assertOk();
+            $this->get('/relatorio/pdf?relatorio='.$relatorio->id)->assertOk()->assertHeader('content-type', 'application/pdf');
+        }
+        $this->assertSame('Endereco Alfa', $primeiro->fresh()->empresa_endereco);
+        $this->assertSame('Endereco Beta', $segundo->fresh()->empresa_endereco);
+        $this->assertSame('Empresa Alfa', $primeiro->fresh()->concedente_snapshot['nome']);
+        $this->assertSame('Empresa Beta', $segundo->fresh()->concedente_snapshot['nome']);
+        $this->get('/relatorio?relatorio='.$primeiro->id)->assertSee('Endereco Alfa')->assertSee('alfa@example.org')->assertSee('2026-01-01');
+        $this->get('/relatorio?relatorio='.$segundo->id)->assertSee('Endereco Beta')->assertSee('beta@example.org')->assertSee('2026-07-01');
+    }
+
     private function complemento(): array
     {
         return ['serie' => '3º ano', 'empresa_endereco' => 'Rua de teste', 'empresa_numero' => 'S/N',
@@ -139,8 +162,8 @@ class EstagioTest extends TestCase
             'introducao' => str_repeat('á', 800), 'atividades' => str_repeat('é', 1200), 'conclusao' => str_repeat('í', 600),
             'aluno_id' => $outro->id,
         ])->assertOk();
-        $this->assertSame('2026-08-19', $aluno->fresh()->inicio->format('Y-m-d'));
-        $this->assertSame('2026-12-22', $aluno->fresh()->termino->format('Y-m-d'));
+        $this->assertSame('2026-08-19', $aluno->fresh()->relatorio->inicio->format('Y-m-d'));
+        $this->assertSame('2026-12-22', $aluno->fresh()->relatorio->termino->format('Y-m-d'));
         $this->assertNull($outro->fresh()->inicio);
         $this->get('/relatorio')->assertSee('value="2026-08-19"', false)->assertSee('value="2026-12-22"', false);
         $this->get('/relatorio/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');

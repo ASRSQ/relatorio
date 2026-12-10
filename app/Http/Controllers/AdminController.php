@@ -132,6 +132,7 @@ class AdminController extends Controller
         abort_unless($relatorio, 404);
 
         $relatorio->aplicarConcedente($aluno);
+        $aluno->inicio = $relatorio->inicio; $aluno->termino = $relatorio->termino;
         $relatorio->validarConclusao($aluno);
 
         [$pdf] = app(RelatorioPdf::class)->gerar($aluno, $relatorio);

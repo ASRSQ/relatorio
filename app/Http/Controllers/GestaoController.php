@@ -144,7 +144,7 @@ class GestaoController extends Controller
             $empresa = Concedente::whereKey($dados['concedente_id'])->whereNull('aluno_proprietario_id')->where('ativa', true)->lockForUpdate()->first();
             if (! $empresa) throw ValidationException::withMessages(['concedente_id' => 'A concedente não está mais disponível. Atualize a página e escolha novamente.']);
             $aluno->update(['concedente_id' => $empresa->id]);
-            $aluno->relatorios()->orderBy('id')->first()?->update(['concedente_id' => $empresa->id]);
+            if ($aluno->relatorios()->count() === 1) $aluno->relatorios()->first()->update(['concedente_id' => $empresa->id, 'concedente_snapshot' => null]);
         });
         return back()->with('ok', 'Concedente vinculada ao aluno.');
     }
@@ -202,10 +202,10 @@ class GestaoController extends Controller
         DB::transaction(function () use ($aluno, $dados, $relatorio) {
             $aluno = EstagioAluno::whereKey($aluno->id)->lockForUpdate()->firstOrFail();
             $empresa = $relatorio->empresa;
-            if (! $empresa || $empresa->aluno_proprietario_id !== $aluno->id) $empresa = new Concedente(['aluno_proprietario_id'=>$aluno->id]);
+            if (! $empresa || $empresa->aluno_proprietario_id !== $aluno->id || $aluno->relatorios()->where('id', '!=', $relatorio->id)->where('concedente_id', $empresa->id)->exists()) $empresa = new Concedente(['aluno_proprietario_id'=>$aluno->id]);
             $empresa->fill($dados + ['ativa'=>true])->save();
-            $relatorio->update(['concedente_id'=>$empresa->id]);
-            $aluno->update(['concedente_id'=>$empresa->id]);
+            $relatorio->update(['concedente_id'=>$empresa->id, 'concedente_snapshot'=>null, 'empresa_endereco'=>null, 'empresa_numero'=>null, 'empresa_bairro'=>null, 'empresa_cidade'=>null, 'empresa_telefone'=>null, 'empresa_email'=>null]);
+            if ($aluno->relatorios()->count() === 1) $aluno->update(['concedente_id'=>$empresa->id]);
             $aluno->solicitacoes()->where('situacao', 'pendente')->update(['situacao'=>'correcao', 'justificativa'=>'Substituída pelo cadastro pessoal do aluno.', 'decidido_em'=>now()]);
         });
         return back()->with('ok', 'Sua concedente foi salva.');

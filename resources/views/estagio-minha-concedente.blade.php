@@ -3,7 +3,7 @@
 @if($aluno->empresa && $aluno->empresa->aluno_proprietario_id === $aluno->id)
 <p>Estes dados são exclusivos do seu cadastro.</p><form method="post" action="{{route('estagio.concedente.solicitar', ['relatorio'=>$relatorio->id])}}">@csrf @include('gestao.empresa-campos',['empresa'=>$aluno->empresa])<button>Salvar alterações</button></form>
 @else
-<p>Concedente atual: {{$aluno->empresa?->nome ?? ($aluno->concedente ?: 'Nenhuma')}}</p><p>Cadastre seus dados ou copie uma concedente geral para editá-los.</p>
+<p>Concedente atual: {{$relatorio->nomeConcedente($aluno) ?: 'Nenhuma'}}</p><p>Cadastre seus dados ou copie uma concedente geral para editá-los.</p>
 <form method="post" action="{{route('estagio.concedente.solicitar', ['relatorio'=>$relatorio->id])}}">@csrf @include('gestao.empresa-campos',['empresa'=>null])<button>Salvar minha concedente</button></form>
 @endif</section>
 <section><h2>Copiar concedente geral</h2><form method="get"><input type="hidden" name="relatorio" value="{{$relatorio->id}}"><label>Nome ou CPF/CNPJ<input name="busca" value="{{request('busca')}}"></label><button>Pesquisar</button></form><p>Ao copiar, os dados substituem os da sua concedente pessoal. O cadastro geral não é alterado.</p>@foreach($empresas as $empresa)<form method="post" action="{{route('estagio.concedente.solicitar', ['relatorio'=>$relatorio->id])}}">@csrf<input type="hidden" name="concedente_id" value="{{$empresa->id}}"><p>{{$empresa->nome}} · {{$empresa->cidade ?: 'Cidade não informada'}} · CPF/CNPJ: {{$empresa->documento ?: 'Não informado'}}</p><button>Copiar para mim</button></form>@endforeach</section></main></body></html>

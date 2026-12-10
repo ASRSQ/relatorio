@@ -28,19 +28,36 @@ class EstagioRelatorio extends Model
             }
         });
     }
+    public function nomeConcedente(?EstagioAluno $aluno = null): ?string
+    {
+        $nome = ($this->concedente_snapshot['nome'] ?? null) ?: $this->empresa?->nome;
+        if ($nome) return $nome;
+        // O cadastro antigo do aluno s? representa o primeiro relat?rio legado.
+        if ($aluno && (! $this->exists || $aluno->relatorios()->orderBy('id')->value('id') === $this->id)) return $aluno->concedente;
+        return null;
+    }
+
     public function aplicarConcedente(EstagioAluno $aluno, bool $finalizando = false): void
     {
-        if ($this->concluido_em && ! $finalizando) {
-            $dados = $this->concedente_snapshot;
-        } else {
-            $empresa = $this->empresa;
-            $dados = $empresa ? $empresa->only(['nome', 'endereco', 'numero', 'bairro', 'cidade', 'estado', 'telefone', 'email']) : null;
-            if ($finalizando) $this->concedente_snapshot = $dados;
+        $snapshot = $this->concedente_snapshot ?? [];
+        $empresa = $this->empresa;
+        $aluno->concedente = $this->nomeConcedente($aluno);
+        $dados = $empresa ? $empresa->only(['nome', 'endereco', 'numero', 'bairro', 'cidade', 'estado', 'telefone', 'email']) : [];
+        $dados = array_replace($dados, $snapshot);
+        $cidade = trim(($dados['cidade'] ?? '').(! empty($dados['estado']) ? ' - '.$dados['estado'] : '')) ?: null;
+        foreach (['endereco', 'numero', 'bairro', 'telefone', 'email', 'cidade'] as $campo) {
+            $valor = $campo === 'cidade' ? $cidade : ($dados[$campo] ?? null);
+            // Campos j? gravados no relat?rio s?o edit?veis e pertencem somente a ele.
+            if ($this->{'empresa_'.$campo} === null) $this->{'empresa_'.$campo} = $valor;
         }
-        if (! $dados) return;
-        $aluno->concedente = $dados['nome'];
-        foreach (['endereco', 'numero', 'bairro', 'telefone', 'email'] as $campo) $this->{'empresa_'.$campo} = $dados[$campo] ?? null;
-        $this->empresa_cidade = trim(($dados['cidade'] ?? '').(! empty($dados['estado']) ? ' - '.$dados['estado'] : '')) ?: null;
+        if ($finalizando) {
+            $this->concedente_snapshot = [
+                'nome' => $aluno->concedente,
+                'endereco' => $this->empresa_endereco, 'numero' => $this->empresa_numero,
+                'bairro' => $this->empresa_bairro, 'cidade' => $this->empresa_cidade,
+                'estado' => null, 'telefone' => $this->empresa_telefone, 'email' => $this->empresa_email,
+            ];
+        }
     }
 
     public function correcoes(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(CorrecaoRelatorio::class, 'relatorio_id')->latest(); }
@@ -63,7 +80,7 @@ class EstagioRelatorio extends Model
     public function validarConclusao(EstagioAluno $aluno): void
     {
         $dados = array_merge($this->identificacao(), $this->only(['introducao', 'atividades', 'conclusao', 'local', 'data_relatorio']), [
-            'inicio' => $aluno->inicio?->format('Y-m-d'), 'termino' => $aluno->termino?->format('Y-m-d'),
+            'inicio' => $this->inicio?->format('Y-m-d'), 'termino' => $this->termino?->format('Y-m-d'),
         ]);
         $rules = array_fill_keys([
             'serie', 'empresa_endereco', 'empresa_numero', 'empresa_bairro', 'empresa_cidade',

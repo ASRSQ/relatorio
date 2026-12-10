@@ -108,7 +108,6 @@ class EstagioController extends Controller
             $relatorio->fill($dados);
             $aluno->fill($periodo);
             $relatorio->fill($periodo);
-            if ($aluno->relatorios()->orderBy('id')->value('id') === $relatorio->id) $aluno->save();
             if ($concluir) {
                 $relatorio->aplicarConcedente($aluno, true);
                 $relatorio->validarConclusao($aluno);
@@ -148,7 +147,7 @@ class EstagioController extends Controller
         $aluno = $this->aluno($request);
         $relatorio = $this->relatorio($request, $aluno);
         if (! $relatorio || ! trim($relatorio->introducao ?? '') || ! trim($relatorio->atividades ?? '') || ! trim($relatorio->conclusao ?? '')) {
-            return redirect()->route('estagio.editar')->withErrors(['pdf' => 'Preencha e salve as três seções antes de gerar o PDF.']);
+            return redirect()->route('estagio.editar', ['relatorio' => $relatorio->id])->withErrors(['pdf' => 'Preencha e salve as três seções antes de gerar o PDF.']);
         }
         $relatorio->aplicarConcedente($aluno);
         $aluno->inicio = $relatorio->inicio; $aluno->termino = $relatorio->termino;
